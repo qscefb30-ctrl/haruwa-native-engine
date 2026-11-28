@@ -20,7 +20,7 @@ jobs:
 
       - name: Download official Tailscale source
         run: |
-          git clone --branch v1.104.5 \
+         git clone --branch 1.104.5-t788384763-gd8673104f \
             https://github.com/tailscale/tailscale-android.git \
             upstream
           git -C upstream rev-parse HEAD
