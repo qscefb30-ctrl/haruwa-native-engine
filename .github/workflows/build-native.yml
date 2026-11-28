@@ -1,0 +1,67 @@
+name: Build HARUWA Native Engine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download official Tailscale source
+        run: |
+          git clone --branch v1.104.5 \
+            https://github.com/tailscale/tailscale-android.git \
+            upstream
+          git -C upstream rev-parse HEAD
+
+      - name: Prepare Android SDK and NDK
+        working-directory: upstream
+        run: |
+          make androidsdk 2>&1 | tee ../sdk-build.log
+
+      - name: Compile native engine
+        working-directory: upstream
+        run: |
+          make libtailscale 2>&1 | tee ../native-build.log
+
+      - name: Verify and package library
+        run: |
+          mkdir -p output
+          cp upstream/android/libs/libtailscale.aar output/
+          unzip -t output/libtailscale.aar
+          unzip -Z1 output/libtailscale.aar | grep -Fx 'classes.jar'
+          unzip -Z1 output/libtailscale.aar | grep -Fx 'jni/arm64-v8a/libgojni.so'
+          git -C upstream rev-parse HEAD > output/UPSTREAM_COMMIT.txt
+          git -C upstream archive --format=tar.gz HEAD > output/upstream-source.tar.gz
+          cd output
+          sha256sum libtailscale.aar > SHA256SUMS.txt
+
+      - name: Upload native engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: HARUWA-Native-Engine
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HARUWA-Build-Logs
+          path: |
+            sdk-build.log
+            native-build.log
+          retention-days: 30
+          
